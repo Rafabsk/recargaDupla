@@ -37,13 +37,35 @@ const envSchema = z
     CSMS_WEBHOOK_BASE_URL: z.url({ error: 'CSMS_WEBHOOK_BASE_URL deve ser uma URL http(s)' }),
     CSMS_WEBHOOK_SECRET: secret('CSMS_WEBHOOK_SECRET'),
 
-    INTERNAL_API_TOKEN: secret('INTERNAL_API_TOKEN'),
+    /** Segredo do Better Auth (assina cookies e tokens). Mínimo de 32 caracteres. */
+    BETTER_AUTH_SECRET: secret('BETTER_AUTH_SECRET'),
+    /** URL pública desta API (base dos cookies e das rotas /api/auth). */
+    PUBLIC_API_URL: z.url({ error: 'PUBLIC_API_URL deve ser uma URL http(s)' }),
+    /** Origens dos painéis web autorizadas, separadas por vírgula. */
+    PANEL_ORIGINS: z
+      .string()
+      .min(1, 'PANEL_ORIGINS é obrigatório')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.url({ error: 'PANEL_ORIGINS deve listar URLs http(s)' })).min(1)),
+    /** Início da URL gravada nos QR Codes dos conectores (fluxo web do motorista). */
+    PUBLIC_QR_BASE_URL: z.url({ error: 'PUBLIC_QR_BASE_URL deve ser uma URL http(s)' }),
+    PANEL_SESSION_HOURS: z.coerce.number().int().min(1).max(24).default(8),
+    /** Saltos de proxy confiáveis para obter o IP do cliente (0 = conexão direta). */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(100_000).default(300),
 
     TEST_NO_PAYMENT_ENABLED: booleanFromString.default(false),
     SESSION_START_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(600).default(120),
     SESSION_STOP_RETRY_SECONDS: z.coerce.number().int().min(5).max(600).default(60),
     RECONCILIATION_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(3600).default(30),
     SUBSCRIPTION_CHECK_INTERVAL_SECONDS: z.coerce.number().int().min(10).max(86_400).default(300),
+    /** Carregador conectado sem mensagens por este tempo é marcado sem comunicação. */
+    STATION_STALE_SECONDS: z.coerce.number().int().min(30).max(86_400).default(180),
     INBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(1000).default(20),
   })
   .superRefine((env, ctx) => {
@@ -54,6 +76,15 @@ const envSchema = z
         path: ['TEST_NO_PAYMENT_ENABLED'],
         message: 'TEST_NO_PAYMENT_ENABLED não pode ser ativado em produção',
       });
+    }
+    for (const origin of [env.PUBLIC_API_URL, env.PUBLIC_QR_BASE_URL, ...env.PANEL_ORIGINS]) {
+      if (!origin.startsWith('https://')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PUBLIC_API_URL'],
+          message: `em produção todas as URLs públicas devem usar https (${origin})`,
+        });
+      }
     }
     if (env.CITRINEOS_AUTH_MODE === 'localDev') {
       ctx.addIssue({

@@ -33,6 +33,16 @@ Produto comercial real de recarga de veículos elétricos. Leia `docs/progresso.
 - `pnpm sim:charger`: simulador CHARGER-001
 - `pnpm db:up` / `pnpm build` / `pnpm db:migrate` / `pnpm api:start`: banco e API do backend
 - `pnpm test:api`: backend + CitrineOS + simulador de ponta a ponta (CSMS e banco no ar)
+- `pnpm admin:create --email --name`: cria um administrador da plataforma (senha temporária)
+- `pnpm admin:dev`: painel administrativo em http://localhost:5173
+- `pnpm test:admin`: painel no navegador (Playwright) com CitrineOS, backend e simulador
+
+## Acesso
+
+- Toda rota exige sessão, salvo as marcadas `@Public()`. Rotas com efeito declaram `@RequirePermission`; a matriz fica em `apps/api/src/auth/permissions.ts`.
+- Filtre por estabelecimento com `merchantFilter` e confira recursos com `assertCan` (responde 404 fora do escopo).
+- Esquemas de entrada ficam em `packages/contracts` e são usados pelo backend e pelo painel.
+- Mudança de carregador, conector ou sessão chama `notifyStation` na mesma transação.
 
 ## Convenções
 

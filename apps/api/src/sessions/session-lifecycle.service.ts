@@ -13,6 +13,7 @@ import {
   type SessionState,
 } from '../db/schema.js';
 import { assertTransition } from './state-machine.js';
+import { notifyStation } from '../monitoring/events.js';
 
 export type ChangeSource = 'api' | 'csms' | 'reconciliation';
 
@@ -52,7 +53,7 @@ export interface TransactionStopped {
 type SessionPatch = Partial<typeof chargingSessions.$inferInsert>;
 
 const ACTOR: Record<ChangeSource, AuditActor> = {
-  api: 'internal_api',
+  api: 'user',
   csms: 'csms',
   reconciliation: 'reconciliation',
 };
@@ -115,6 +116,7 @@ export class SessionLifecycleService {
       .set({ ...patch, updatedAt: new Date() })
       .where(eq(chargingSessions.id, session.id))
       .returning();
+    await notifyStation(tx, session.stationId, 'session', session.id);
     return updated!;
   }
 

@@ -9,3 +9,6 @@ csms/data/
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
+test-results/
+playwright-report/
+tests/admin-e2e/screenshots/

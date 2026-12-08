@@ -54,7 +54,7 @@ jobs:
         run: |
           echo "CHARGER_PASSWORD=ci$(openssl rand -hex 12)" >> "$GITHUB_ENV"
           echo "CSMS_WEBHOOK_SECRET=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
-          echo "INTERNAL_API_TOKEN=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - name: Nome host.docker.internal no runner
         run: echo "127.0.0.1 host.docker.internal" | sudo tee -a /etc/hosts
       - name: Subir o CSMS
@@ -69,6 +69,19 @@ jobs:
         run: pnpm build
       - name: Backend com CitrineOS e simulador (inclui ${{ env.E2E_SESSIONS }} sessões seguidas)
         run: pnpm test:api
+      - name: Chromium para o teste do painel
+        run: pnpm --filter @recargadupla/admin-e2e exec playwright install --with-deps chromium
+      - name: 'Painel no navegador: admin cadastra o CHARGER-001 e acompanha a recarga ao vivo'
+        run: pnpm test:admin
+      - name: Capturas de tela do painel
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: painel-capturas
+          path: |
+            tests/admin-e2e/screenshots
+            tests/admin-e2e/test-results
+          if-no-files-found: ignore
       - name: Logs do CitrineOS e da API
         if: failure()
         run: |

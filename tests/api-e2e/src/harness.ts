@@ -1,10 +1,13 @@
 // Infraestrutura dos testes de ponta a ponta do backend: sobe a API compilada
-// como processo filho, fala com ela pela API interna e consulta os bancos.
+// como processo filho, entra como administrador (senha + TOTP) e fala com ela
+// pelas rotas autenticadas do painel; também consulta os bancos.
 import { spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes, randomInt } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { secretFromUri, totp } from './totp.ts';
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const apiDist = `${repoRoot}apps/api/dist`;
@@ -12,7 +15,9 @@ const apiDist = `${repoRoot}apps/api/dist`;
 export const env = {
   port: Number(process.env.E2E_API_PORT ?? '3100'),
   databaseUrl: required('DATABASE_URL'),
-  internalToken: required('INTERNAL_API_TOKEN'),
+  panelOrigin: process.env.E2E_PANEL_ORIGIN ?? 'http://localhost:5173',
+  // Segredo descartável por execução quando o ambiente não define um.
+  authSecret: process.env.BETTER_AUTH_SECRET ?? randomBytes(32).toString('hex'),
   webhookSecret: required('CSMS_WEBHOOK_SECRET'),
   chargerPassword: required('CHARGER_PASSWORD'),
   wsUrl: process.env.CSMS_WS_URL ?? 'ws://localhost:8082',
@@ -42,6 +47,12 @@ export function apiEnv(overrides: Record<string, string> = {}): NodeJS.ProcessEn
     LOG_LEVEL: 'warn',
     CSMS_WEBHOOK_BASE_URL: `http://${env.webhookHost}:${env.port}`,
     TEST_NO_PAYMENT_ENABLED: 'true',
+    BETTER_AUTH_SECRET: env.authSecret,
+    PUBLIC_API_URL: `http://127.0.0.1:${env.port}`,
+    PANEL_ORIGINS: env.panelOrigin,
+    PUBLIC_QR_BASE_URL: `${env.panelOrigin}/c`,
+    // Os testes fazem muitas chamadas seguidas do mesmo IP.
+    RATE_LIMIT_PER_MINUTE: '100000',
     SESSION_START_TIMEOUT_SECONDS: '6',
     SESSION_STOP_RETRY_SECONDS: '5',
     RECONCILIATION_INTERVAL_SECONDS: '1',
@@ -62,7 +73,7 @@ export function runToExit(
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
-      args.map((a) => `${apiDist}/${a}`),
+      args.map((a, i) => (i === 0 ? `${apiDist}/${a}` : a)),
       { env: childEnv },
     );
     let output = '';
@@ -110,23 +121,218 @@ export class ApiProcess {
   }
 }
 
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/**
+ * Cliente HTTP com cookies, como o navegador do painel: guarda o cookie de
+ * sessão (HttpOnly) e manda a origem do painel.
+ */
+export class Client {
+  private readonly cookies = new Map<string, string>();
+  email = '';
+  password = '';
+  totpSecret = '';
+  userId = '';
+
+  /** Espera e repete quando o limite de tentativas do login responde 429. */
+  waitOn429 = true;
+
+  async request<T = Record<string, unknown>>(
+    method: Method,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<{ status: number; body: T; headers: Headers }> {
+    for (let attempt = 0; ; attempt++) {
+      // O corpo pode ser uma função: um código TOTP é recalculado a cada tentativa.
+      const payload = typeof body === 'function' ? (body as () => unknown)() : body;
+      const res = await this.once<T>(method, path, payload, headers);
+      // Todos os testes saem de 127.0.0.1: o limite do login vale para todos juntos.
+      if (res.status !== 429 || !this.waitOn429 || !path.startsWith('/api/auth/') || attempt >= 5) {
+        return res;
+      }
+      const wait = Number(res.headers.get('x-retry-after') ?? '10');
+      await new Promise((r) => setTimeout(r, (wait + 1) * 1000));
+    }
+  }
+
+  private async once<T>(
+    method: Method,
+    path: string,
+    body: unknown,
+    headers: Record<string, string>,
+  ): Promise<{ status: number; body: T; headers: Headers }> {
+    const res = await fetch(`${apiUrl}${path}`, {
+      method,
+      headers: {
+        origin: env.panelOrigin,
+        ...(this.cookies.size > 0 ? { cookie: this.cookieHeader() } : {}),
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...headers,
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(';');
+      const eq = pair!.indexOf('=');
+      const name = pair!.slice(0, eq);
+      const value = pair!.slice(eq + 1);
+      if (value === '' || /max-age=0/i.test(c)) this.cookies.delete(name);
+      else this.cookies.set(name, value);
+    }
+    const text = await res.text();
+    let parsed: unknown = undefined;
+    try {
+      parsed = text ? JSON.parse(text) : undefined;
+    } catch {
+      parsed = text;
+    }
+    return { status: res.status, body: parsed as T, headers: res.headers };
+  }
+
+  cookieHeader(): string {
+    return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+  }
+
+  clearCookies(): void {
+    this.cookies.clear();
+  }
+
+  /** Login com senha e, se o MFA estiver ativo, código TOTP. */
+  async signIn(email = this.email, password = this.password): Promise<number> {
+    this.clearCookies();
+    const res = await this.request<{ twoFactorRedirect?: boolean }>(
+      'POST',
+      '/api/auth/sign-in/email',
+      { email, password },
+    );
+    if (res.status !== 200) return res.status;
+    if (res.body.twoFactorRedirect) {
+      const v = await this.request('POST', '/api/auth/two-factor/verify-totp', () => ({
+        code: totp(this.totpSecret),
+      }));
+      return v.status;
+    }
+    return res.status;
+  }
+
+  /** Primeiro acesso: troca a senha temporária e ativa o TOTP. */
+  async completeFirstAccess(temporaryPassword: string): Promise<void> {
+    const newPassword = `E2e-${randomBytes(12).toString('base64url')}`;
+    expect200(
+      await this.request('POST', '/me/password', {
+        currentPassword: temporaryPassword,
+        newPassword,
+      }),
+      'troca de senha',
+    );
+    this.password = newPassword;
+    const enable = await this.request<{ totpURI: string }>('POST', '/api/auth/two-factor/enable', {
+      password: newPassword,
+    });
+    expect200(enable, 'ativação do MFA');
+    this.totpSecret = secretFromUri(enable.body.totpURI);
+    expect200(
+      await this.request('POST', '/api/auth/two-factor/verify-totp', () => ({
+        code: totp(this.totpSecret),
+      })),
+      'verificação do TOTP',
+    );
+  }
+}
+
+function expect200(res: { status: number; body: unknown }, what: string): void {
+  if (res.status !== 200) throw new Error(`${what}: ${res.status} ${JSON.stringify(res.body)}`);
+}
+
+/** Administrador da plataforma usado pelos cenários (criado pela linha de comando). */
+export const admin = new Client();
+
+export async function bootstrapAdmin(): Promise<Client> {
+  const email = `admin-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}@e2e.recargadupla.dev`;
+  const result = await runToExit(
+    ['cli/create-admin.js', '--email', email, '--name', 'Administrador E2E'],
+    apiEnv(),
+  );
+  const temp = /Senha temporária \(mostrada só agora\): (\S+)/.exec(result.output)?.[1];
+  if (result.exitCode !== 0 || !temp) throw new Error(`create-admin falhou: ${result.output}`);
+  admin.email = email;
+  const status = await admin.signIn(email, temp);
+  if (status !== 200) throw new Error(`login do admin: ${status}`);
+  await admin.completeFirstAccess(temp);
+  const me = await admin.request<{ id: string; pendingSetup: string | null }>('GET', '/me');
+  if (me.body.pendingSetup !== null) throw new Error(`admin pendente: ${me.body.pendingSetup}`);
+  admin.userId = me.body.id;
+  return admin;
+}
+
+/** Cria um usuário de painel pelo admin e conclui o primeiro acesso dele. */
+export async function createPanelUser(
+  roles: { role: string; merchantId?: string | null }[],
+): Promise<Client> {
+  const email = `u-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}@e2e.recargadupla.dev`;
+  const res = await admin.request<{ user: { id: string }; temporaryPassword: string }>(
+    'POST',
+    '/admin/users',
+    { name: 'Usuário E2E', email, roles: roles.map((r) => ({ merchantId: null, ...r })) },
+  );
+  if (res.status !== 201)
+    throw new Error(`criar usuário: ${res.status} ${JSON.stringify(res.body)}`);
+  const client = new Client();
+  client.email = email;
+  client.userId = res.body.user.id;
+  if ((await client.signIn(email, res.body.temporaryPassword)) !== 200) throw new Error('login');
+  await client.completeFirstAccess(res.body.temporaryPassword);
+  return client;
+}
+
+/** Chamada como administrador. */
 export async function api<T = Record<string, unknown>>(
-  method: 'GET' | 'POST',
+  method: Method,
   path: string,
   body?: unknown,
   headers: Record<string, string> = {},
 ): Promise<{ status: number; body: T }> {
-  const res = await fetch(`${apiUrl}${path}`, {
-    method,
-    headers: {
-      authorization: `Bearer ${env.internalToken}`,
-      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
-      ...headers,
-    },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  return admin.request<T>(method, path, body, headers);
+}
+
+/** CNPJ válido (dígitos verificadores corretos) e único por execução. */
+export function randomCnpj(): string {
+  const base = Array.from({ length: 12 }, () => randomInt(10));
+  const dv = (digits: number[]) => {
+    const weights =
+      digits.length === 12
+        ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+        : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const rest = weights.reduce((acc, w, i) => acc + w * digits[i]!, 0) % 11;
+    return rest < 2 ? 0 : 11 - rest;
+  };
+  base.push(dv(base));
+  base.push(dv(base));
+  return base.join('');
+}
+
+/** Estabelecimento com uma unidade, para os cenários (dados só do banco de teste). */
+export async function createMerchantWithSite(
+  name: string,
+): Promise<{ merchantId: string; siteId: string }> {
+  const m = await api<{ id: string }>('POST', '/admin/merchants', {
+    legalName: `${name} Ltda (E2E)`,
+    tradeName: name,
+    cnpj: randomCnpj(),
   });
-  const text = await res.text();
-  return { status: res.status, body: (text ? JSON.parse(text) : undefined) as T };
+  if (m.status !== 201) throw new Error(`estabelecimento: ${m.status} ${JSON.stringify(m.body)}`);
+  const s = await api<{ id: string }>('POST', `/admin/merchants/${m.body.id}/sites`, {
+    name: 'Unidade E2E',
+    street: 'Rua de Teste',
+    number: '1',
+    district: 'Centro',
+    city: 'São Paulo',
+    state: 'SP',
+    postalCode: '01001-000',
+  });
+  if (s.status !== 201) throw new Error(`unidade: ${s.status} ${JSON.stringify(s.body)}`);
+  return { merchantId: m.body.id, siteId: s.body.id };
 }
 
 export interface SessionView {
@@ -146,8 +352,25 @@ export interface SessionView {
   transitions: { from: string | null; to: string; reason: string | null; source: string }[];
 }
 
+export interface StationView {
+  id: string;
+  ocppIdentity: string;
+  online: boolean;
+  connectivity: string;
+  vendor: string | null;
+  protocol: string;
+  merchant: { id: string } | null;
+  connectors: {
+    connectorId: number;
+    status: string | null;
+    qrCode: string | null;
+    qrUrl: string | null;
+    activeSession: { id: string; state: string; energyWh: number | null } | null;
+  }[];
+}
+
 export async function getSession(id: string): Promise<SessionView> {
-  const res = await api<SessionView>('GET', `/internal/sessions/${id}`);
+  const res = await api<SessionView>('GET', `/admin/sessions/${id}`);
   if (res.status !== 200) throw new Error(`GET sessão ${id}: ${res.status}`);
   return res.body;
 }
@@ -178,24 +401,42 @@ export function idempotencyKey(): string {
   return `e2e-${Date.now().toString(36)}-${(keySeq++).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** Identificador OCPP -> id do carregador no backend. */
+const stationIds = new Map<string, string>();
+
+export function stationIdOf(ocppIdentity: string): string {
+  const id = stationIds.get(ocppIdentity);
+  if (!id) throw new Error(`${ocppIdentity} não foi cadastrado neste teste`);
+  return id;
+}
+
+export async function getStation(ocppIdentity: string, client: Client = admin) {
+  return client.request<StationView>('GET', `/admin/stations/${stationIdOf(ocppIdentity)}`);
+}
+
 export async function createSession(ocppIdentity: string, key = idempotencyKey()) {
   return api<SessionView>(
     'POST',
-    '/internal/sessions',
-    { mode: 'TEST_NO_PAYMENT', ocppIdentity, connectorId: 1 },
+    '/admin/sessions/test',
+    { stationId: stationIdOf(ocppIdentity), connectorId: 1 },
     { 'idempotency-key': key },
   );
 }
 
-export async function registerStation(ocppIdentity: string) {
-  const res = await api('POST', '/internal/charging-stations', {
+let defaultSite: Promise<{ merchantId: string; siteId: string }> | undefined;
+
+export async function registerStation(ocppIdentity: string, siteId?: string) {
+  defaultSite ??= createMerchantWithSite('Posto E2E');
+  const res = await api<{ station: StationView }>('POST', '/admin/stations', {
     ocppIdentity,
-    connectorCount: 1,
+    siteId: siteId ?? (await defaultSite).siteId,
+    connectors: [{ connectorId: 1, connectorType: 'TYPE_2', maxPowerW: 7400 }],
     password: env.chargerPassword,
   });
   if (res.status !== 201)
     throw new Error(`cadastro de ${ocppIdentity}: ${res.status} ${JSON.stringify(res.body)}`);
-  return res.body;
+  stationIds.set(ocppIdentity, res.body.station.id);
+  return res.body.station;
 }
 
 let pool: pg.Pool | undefined;

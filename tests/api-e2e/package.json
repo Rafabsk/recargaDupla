@@ -2,7 +2,7 @@
   "name": "@recargadupla/api-e2e",
   "version": "0.0.0",
   "private": true,
-  "description": "Testes de ponta a ponta do backend com o CitrineOS e o simulador OCPP 1.6J. Exigem CSMS e banco do backend no ar e a API compilada (pnpm build).",
+  "description": "Testes de ponta a ponta do backend com o CitrineOS e o simulador OCPP 1.6J: login com MFA, perfis, isolamento entre estabelecimentos, monitoramento ao vivo e sess\u00f5es. Exigem CSMS e banco do backend no ar e a API compilada (pnpm build).",
   "type": "module",
   "scripts": {
     "test:e2e": "vitest run",
@@ -10,12 +10,18 @@
   },
   "dependencies": {
     "@recargadupla/charger-simulator": "workspace:*",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
     "@types/pg": "8.23.1",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "@types/ws": "^8.18.2"
+  },
+  "exports": {
+    "./harness": "./src/harness.ts",
+    "./totp": "./src/totp.ts"
   }
 }
