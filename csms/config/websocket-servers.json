@@ -1,0 +1,13 @@
+[
+  {
+    "id": "sp1",
+    "securityProfile": 1,
+    "allowUnknownChargingStations": false,
+    "pingInterval": 60,
+    "host": "0.0.0.0",
+    "port": 8082,
+    "protocols": ["ocpp1.6", "ocpp2.0.1"],
+    "tenantId": 1,
+    "dynamicTenantResolution": false
+  }
+]

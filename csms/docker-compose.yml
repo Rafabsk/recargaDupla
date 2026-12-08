@@ -1,0 +1,118 @@
+# CSMS do recargaDupla: CitrineOS na versão fixada, sem alterações no núcleo.
+#
+# Uso local e CI:  pnpm csms:up   |   pnpm csms:down   |   pnpm csms:reset
+#
+# A imagem do servidor vem do registro oficial do CitrineOS (ghcr.io). Para usar
+# uma imagem construída localmente a partir da mesma tag, defina CITRINEOS_IMAGE.
+# Versão, commit e licença estão em csms/VERSION.md.
+name: recargadupla-csms
+
+services:
+  citrine:
+    image: ${CITRINEOS_IMAGE:-ghcr.io/citrineos/citrineos-server:v2.1.0@sha256:45aedf1e5908ea9aeea29028790bfaeb51a6baf5d7c5fefb94d00e549a7aeece}
+    environment:
+      APP_NAME: 'all'
+      DB_STRATEGY: 'migrate'
+      CITRINEOS_HOST: '0.0.0.0'
+      CITRINEOS_DATABASE_HOST: 'ocpp-db'
+      CITRINEOS_MESSAGEBROKER_AMQP_URL: 'amqp://guest:guest@amqp-broker:5672'
+      CITRINEOS_TIMEOUTS_MAXCALLLENGTHSECONDS: '20'
+      CITRINEOS_FILEACCESS_LOCAL_DEFAULTFILEPATH: '/usr/local/apps/citrineos/apps/ocpp-server/dist/assets'
+      CITRINEOS_SWAGGER_LOGOPATH: '/usr/local/apps/citrineos/apps/ocpp-server/dist/assets/logo.png'
+      # localDev: a API do CitrineOS emite tokens de desenvolvimento em /token.
+      # Produção usa auth.mode = 'jwt' com o provedor de identidade da plataforma.
+      CITRINEOS_AUTH_MODE: 'localDev'
+    volumes:
+      # Só conexões autenticadas (Security Profile 1) e só de carregadores cadastrados.
+      - ./config/websocket-servers.json:/usr/local/apps/citrineos/apps/ocpp-server/dist/assets/websocket-servers.json:ro
+    depends_on:
+      ocpp-db:
+        condition: service_healthy
+      amqp-broker:
+        condition: service_healthy
+    ports:
+      - '8080:8080' # API REST e Swagger (/docs). Nunca exposta à internet.
+      - '8082:8082' # WebSocket OCPP, Security Profile 1 (HTTP Basic)
+    extra_hosts:
+      # Permite ao CitrineOS chamar webhooks servidos pelo host (testes e backend local).
+      - 'host.docker.internal:host-gateway'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'node -e "require(''net'').createConnection(8080,''127.0.0.1'',()=>process.exit(0)).on(''error'',()=>process.exit(1))"',
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+      start_period: 60s
+
+  # Copia os metadados do Hasura que acompanham a mesma imagem do CitrineOS,
+  # para que a API GraphQL corresponda exatamente à versão fixada.
+  hasura-metadata:
+    image: ${CITRINEOS_IMAGE:-ghcr.io/citrineos/citrineos-server:v2.1.0@sha256:45aedf1e5908ea9aeea29028790bfaeb51a6baf5d7c5fefb94d00e549a7aeece}
+    entrypoint:
+      ['sh', '-c', 'cp -r /usr/local/apps/citrineos/apps/ocpp-server/db/hasura-metadata/. /out/']
+    volumes:
+      - hasura-metadata:/out
+    restart: 'no'
+
+  # API de dados do CitrineOS (GraphQL), usada para cadastrar carregadores e
+  # consultar transações. Rede privada; nunca exposta à internet.
+  graphql-engine:
+    image: hasura/graphql-engine:v2.40.3.cli-migrations-v3
+    volumes:
+      - hasura-metadata:/hasura-metadata:ro
+    ports:
+      - '8090:8080'
+    depends_on:
+      citrine:
+        condition: service_healthy
+      hasura-metadata:
+        condition: service_completed_successfully
+    environment:
+      HASURA_GRAPHQL_DATABASE_URL: postgres://citrine:citrine@ocpp-db:5432/citrine
+      HASURA_GRAPHQL_ADMIN_SECRET: ${HASURA_ADMIN_SECRET:-dev-hasura-admin-secret}
+      HASURA_GRAPHQL_ENABLE_CONSOLE: 'true'
+      HASURA_GRAPHQL_DEV_MODE: 'false'
+      HASURA_GRAPHQL_ENABLE_TELEMETRY: 'false'
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:8080/healthz']
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 15s
+
+  amqp-broker:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: 'guest'
+      RABBITMQ_DEFAULT_PASS: 'guest'
+    healthcheck:
+      test: rabbitmq-diagnostics -q check_port_connectivity
+      interval: 10s
+      timeout: 10s
+      retries: 6
+
+  ocpp-db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: citrine
+      POSTGRES_USER: citrine
+      POSTGRES_PASSWORD: 'citrine'
+    volumes:
+      - citrine-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -p 5432 -U citrine -d citrine']
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  citrine-db:
+  hasura-metadata:
+
+networks:
+  default:
+    name: recargadupla-csms
