@@ -20,7 +20,14 @@
     "csms:provision": "node --env-file-if-exists=.env csms/scripts/provision-charger.mjs",
     "csms:logs": "docker compose -f csms/docker-compose.yml logs -f citrine",
     "sim:charger": "pnpm --filter @recargadupla/charger-simulator start",
-    "test:csms": "pnpm --filter @recargadupla/csms-e2e test:e2e"
+    "test:csms": "pnpm --filter @recargadupla/csms-e2e test:e2e",
+    "db:up": "docker compose -f infra/postgres/docker-compose.yml up -d --wait",
+    "db:down": "docker compose -f infra/postgres/docker-compose.yml down",
+    "db:reset": "docker compose -f infra/postgres/docker-compose.yml down -v",
+    "db:migrate": "pnpm --filter @recargadupla/api db:migrate",
+    "build": "pnpm -r --if-present run build",
+    "api:start": "pnpm --filter @recargadupla/api start",
+    "test:api": "pnpm --filter @recargadupla/api-e2e test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
@@ -33,6 +40,9 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
+    ],
+    "ignoredBuiltDependencies": [
+      "@nestjs/core"
     ]
   }
 }

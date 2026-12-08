@@ -1,0 +1,25 @@
+# Banco PostgreSQL do backend em desenvolvimento e CI. Separado do banco do
+# CitrineOS (csms/docker-compose.yml): o CSMS tem seu próprio esquema e
+# ciclo de migração. Em produção: Amazon RDS for PostgreSQL 17 (sa-east-1).
+name: recargadupla-db
+
+services:
+  api-db:
+    # API_DB_IMAGE permite usar outra imagem local quando o Docker Hub limita downloads.
+    image: ${API_DB_IMAGE:-postgres:17.12-alpine}
+    environment:
+      POSTGRES_DB: recargadupla
+      POSTGRES_USER: recargadupla
+      POSTGRES_PASSWORD: ${API_DB_PASSWORD:-recargadupla-dev}
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - api-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U recargadupla -d recargadupla']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  api-db:

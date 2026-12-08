@@ -1,0 +1,402 @@
+[
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "connected"
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"2e7d5d75-e5ff-4bb8-be50-c8d0c5efb29b\",\"BootNotification\",{\"chargePointVendor\":\"recargaDupla\",\"chargePointModel\":\"SIM-AC-1\",\"chargePointSerialNumber\":\"SIM-0001\",\"firmwareVersion\":\"0.1.0-sim\"}]",
+    "info": {
+      "correlationId": "2e7d5d75-e5ff-4bb8-be50-c8d0c5efb29b",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:22.222Z",
+      "protocol": "ocpp1.6",
+      "action": "BootNotification",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"2e7d5d75-e5ff-4bb8-be50-c8d0c5efb29b\",{\"currentTime\":\"2026-12-08T14:36:22.237Z\",\"status\":\"Accepted\",\"interval\":60}]",
+    "info": {
+      "correlationId": "2e7d5d75-e5ff-4bb8-be50-c8d0c5efb29b",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:22.256Z",
+      "protocol": "ocpp1.6",
+      "action": "BootNotification",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"32ad1359-5f56-47a0-9899-3888422af430\",\"StatusNotification\",{\"connectorId\":0,\"errorCode\":\"NoError\",\"status\":\"Available\",\"timestamp\":\"2026-12-08T14:36:22.262Z\"}]",
+    "info": {
+      "correlationId": "32ad1359-5f56-47a0-9899-3888422af430",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:22.266Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"32ad1359-5f56-47a0-9899-3888422af430\",{}]",
+    "info": {
+      "correlationId": "32ad1359-5f56-47a0-9899-3888422af430",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:22.326Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"f5f7bb2d-ba64-4f74-982a-2b34c986b30b\",\"StatusNotification\",{\"connectorId\":1,\"errorCode\":\"NoError\",\"status\":\"Available\",\"timestamp\":\"2026-12-08T14:36:22.328Z\"}]",
+    "info": {
+      "correlationId": "f5f7bb2d-ba64-4f74-982a-2b34c986b30b",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:22.330Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"f5f7bb2d-ba64-4f74-982a-2b34c986b30b\",{}]",
+    "info": {
+      "correlationId": "f5f7bb2d-ba64-4f74-982a-2b34c986b30b",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:22.386Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[2,\"1c74bf62-1767-479a-9daf-55677a7983c6\",\"RemoteStartTransaction\",{\"connectorId\":1,\"idTag\":\"CAP6740582387\"}]",
+    "info": {
+      "correlationId": "1c74bf62-1767-479a-9daf-55677a7983c6",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:22.434Z",
+      "protocol": "ocpp1.6",
+      "action": "RemoteStartTransaction",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[3,\"1c74bf62-1767-479a-9daf-55677a7983c6\",{\"status\":\"Accepted\"}]",
+    "info": {
+      "correlationId": "1c74bf62-1767-479a-9daf-55677a7983c6",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:22.448Z",
+      "protocol": "ocpp1.6",
+      "action": "RemoteStartTransaction",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"47ccb344-0ff1-433c-a278-b3b3065acdd9\",\"StatusNotification\",{\"connectorId\":1,\"errorCode\":\"NoError\",\"status\":\"Preparing\",\"timestamp\":\"2026-12-08T14:36:22.445Z\"}]",
+    "info": {
+      "correlationId": "47ccb344-0ff1-433c-a278-b3b3065acdd9",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:22.450Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"47ccb344-0ff1-433c-a278-b3b3065acdd9\",{}]",
+    "info": {
+      "correlationId": "47ccb344-0ff1-433c-a278-b3b3065acdd9",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:22.497Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"a6eb3597-f364-486a-8108-026361b85c9d\",\"StartTransaction\",{\"connectorId\":1,\"idTag\":\"CAP6740582387\",\"meterStart\":1000000,\"timestamp\":\"2026-12-08T14:36:22.498Z\"}]",
+    "info": {
+      "correlationId": "a6eb3597-f364-486a-8108-026361b85c9d",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:22.502Z",
+      "protocol": "ocpp1.6",
+      "action": "StartTransaction",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"a6eb3597-f364-486a-8108-026361b85c9d\",{\"idTagInfo\":{\"status\":\"Accepted\"},\"transactionId\":3}]",
+    "info": {
+      "correlationId": "a6eb3597-f364-486a-8108-026361b85c9d",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:22.557Z",
+      "protocol": "ocpp1.6",
+      "action": "StartTransaction",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"1970f1a5-ab07-4808-8fa9-af3e0aebab80\",\"StatusNotification\",{\"connectorId\":1,\"errorCode\":\"NoError\",\"status\":\"Charging\",\"timestamp\":\"2026-12-08T14:36:22.561Z\"}]",
+    "info": {
+      "correlationId": "1970f1a5-ab07-4808-8fa9-af3e0aebab80",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:22.566Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"1970f1a5-ab07-4808-8fa9-af3e0aebab80\",{}]",
+    "info": {
+      "correlationId": "1970f1a5-ab07-4808-8fa9-af3e0aebab80",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:22.613Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"694ba1ed-2908-41a3-af9d-db3b1472686c\",\"MeterValues\",{\"connectorId\":1,\"transactionId\":3,\"meterValue\":[{\"timestamp\":\"2026-12-08T14:36:23.115Z\",\"sampledValue\":[{\"value\":\"1000062\",\"measurand\":\"Energy.Active.Import.Register\",\"unit\":\"Wh\",\"context\":\"Sample.Periodic\"},{\"value\":\"7400\",\"measurand\":\"Power.Active.Import\",\"unit\":\"W\",\"context\":\"Sample.Periodic\"},{\"value\":\"30.1\",\"measurand\":\"SoC\",\"unit\":\"Percent\",\"context\":\"Sample.Periodic\"}]}]}]",
+    "info": {
+      "correlationId": "694ba1ed-2908-41a3-af9d-db3b1472686c",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:23.124Z",
+      "protocol": "ocpp1.6",
+      "action": "MeterValues",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"694ba1ed-2908-41a3-af9d-db3b1472686c\",{}]",
+    "info": {
+      "correlationId": "694ba1ed-2908-41a3-af9d-db3b1472686c",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:23.146Z",
+      "protocol": "ocpp1.6",
+      "action": "MeterValues",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"60e097e4-c762-46d7-97d9-a753bc0953cd\",\"MeterValues\",{\"connectorId\":1,\"transactionId\":3,\"meterValue\":[{\"timestamp\":\"2026-12-08T14:36:23.616Z\",\"sampledValue\":[{\"value\":\"1000123\",\"measurand\":\"Energy.Active.Import.Register\",\"unit\":\"Wh\",\"context\":\"Sample.Periodic\"},{\"value\":\"7400\",\"measurand\":\"Power.Active.Import\",\"unit\":\"W\",\"context\":\"Sample.Periodic\"},{\"value\":\"30.2\",\"measurand\":\"SoC\",\"unit\":\"Percent\",\"context\":\"Sample.Periodic\"}]}]}]",
+    "info": {
+      "correlationId": "60e097e4-c762-46d7-97d9-a753bc0953cd",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:23.618Z",
+      "protocol": "ocpp1.6",
+      "action": "MeterValues",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"60e097e4-c762-46d7-97d9-a753bc0953cd\",{}]",
+    "info": {
+      "correlationId": "60e097e4-c762-46d7-97d9-a753bc0953cd",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:23.640Z",
+      "protocol": "ocpp1.6",
+      "action": "MeterValues",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"bee5632b-a4ee-4413-b632-6d1af9050cfc\",\"MeterValues\",{\"connectorId\":1,\"transactionId\":3,\"meterValue\":[{\"timestamp\":\"2026-12-08T14:36:24.116Z\",\"sampledValue\":[{\"value\":\"1000185\",\"measurand\":\"Energy.Active.Import.Register\",\"unit\":\"Wh\",\"context\":\"Sample.Periodic\"},{\"value\":\"7400\",\"measurand\":\"Power.Active.Import\",\"unit\":\"W\",\"context\":\"Sample.Periodic\"},{\"value\":\"30.3\",\"measurand\":\"SoC\",\"unit\":\"Percent\",\"context\":\"Sample.Periodic\"}]}]}]",
+    "info": {
+      "correlationId": "bee5632b-a4ee-4413-b632-6d1af9050cfc",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:24.118Z",
+      "protocol": "ocpp1.6",
+      "action": "MeterValues",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"bee5632b-a4ee-4413-b632-6d1af9050cfc\",{}]",
+    "info": {
+      "correlationId": "bee5632b-a4ee-4413-b632-6d1af9050cfc",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:24.140Z",
+      "protocol": "ocpp1.6",
+      "action": "MeterValues",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[2,\"c72a06f9-1e1c-4686-ba3a-87f796196f1a\",\"RemoteStopTransaction\",{\"transactionId\":3}]",
+    "info": {
+      "correlationId": "c72a06f9-1e1c-4686-ba3a-87f796196f1a",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:24.187Z",
+      "protocol": "ocpp1.6",
+      "action": "RemoteStopTransaction",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[3,\"c72a06f9-1e1c-4686-ba3a-87f796196f1a\",{\"status\":\"Accepted\"}]",
+    "info": {
+      "correlationId": "c72a06f9-1e1c-4686-ba3a-87f796196f1a",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:24.198Z",
+      "protocol": "ocpp1.6",
+      "action": "RemoteStopTransaction",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"3f7ef839-74ac-4ad6-9e09-3738040e4cc2\",\"StatusNotification\",{\"connectorId\":1,\"errorCode\":\"NoError\",\"status\":\"Finishing\",\"timestamp\":\"2026-12-08T14:36:24.192Z\"}]",
+    "info": {
+      "correlationId": "3f7ef839-74ac-4ad6-9e09-3738040e4cc2",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:24.201Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"3f7ef839-74ac-4ad6-9e09-3738040e4cc2\",{}]",
+    "info": {
+      "correlationId": "3f7ef839-74ac-4ad6-9e09-3738040e4cc2",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:24.249Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"a1af08ff-9b85-48d3-8e7c-7ac470b5f959\",\"StopTransaction\",{\"transactionId\":3,\"idTag\":\"CAP6740582387\",\"meterStop\":1000185,\"timestamp\":\"2026-12-08T14:36:24.250Z\",\"reason\":\"Remote\"}]",
+    "info": {
+      "correlationId": "a1af08ff-9b85-48d3-8e7c-7ac470b5f959",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:24.260Z",
+      "protocol": "ocpp1.6",
+      "action": "StopTransaction",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"a1af08ff-9b85-48d3-8e7c-7ac470b5f959\",{\"idTagInfo\":{\"status\":\"Accepted\"}}]",
+    "info": {
+      "correlationId": "a1af08ff-9b85-48d3-8e7c-7ac470b5f959",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:24.279Z",
+      "protocol": "ocpp1.6",
+      "action": "StopTransaction",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "cs",
+    "message": "[2,\"cb3ab2c6-5006-4dcf-9a83-7a42e03bd203\",\"StatusNotification\",{\"connectorId\":1,\"errorCode\":\"NoError\",\"status\":\"Available\",\"timestamp\":\"2026-12-08T14:36:24.281Z\"}]",
+    "info": {
+      "correlationId": "cb3ab2c6-5006-4dcf-9a83-7a42e03bd203",
+      "origin": "cs",
+      "timestamp": "2026-12-08T14:36:24.286Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "2"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "message",
+    "origin": "csms",
+    "message": "[3,\"cb3ab2c6-5006-4dcf-9a83-7a42e03bd203\",{}]",
+    "info": {
+      "correlationId": "cb3ab2c6-5006-4dcf-9a83-7a42e03bd203",
+      "origin": "csms",
+      "timestamp": "2026-12-08T14:36:24.337Z",
+      "protocol": "ocpp1.6",
+      "action": "StatusNotification",
+      "type": "3"
+    }
+  },
+  {
+    "ocppConnectionName": "CHARGER-001",
+    "event": "closed"
+  }
+]
