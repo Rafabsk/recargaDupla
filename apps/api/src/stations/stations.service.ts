@@ -1,17 +1,28 @@
 import { randomInt } from 'node:crypto';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service.js';
 import { APP_CONFIG, type AppConfig } from '../config/env.js';
 import { CSMS_PORT, type CsmsPort } from '../csms/csms.port.js';
 import { DATABASE, type Database } from '../db/database.js';
 import { chargingStations, connectors, type ChargingStation } from '../db/schema.js';
+import { generateQrCode } from './qr-code.js';
+import { CONNECTOR_TYPES, type ConnectorType } from '@recargadupla/contracts';
 
 const PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_.:';
 
+export { CONNECTOR_TYPES, type ConnectorType };
+
+export interface ConnectorSpec {
+  connectorId: number;
+  connectorType: ConnectorType;
+  maxPowerW: number;
+}
+
 export interface RegisterStationRequest {
   ocppIdentity: string;
-  connectorCount: number;
+  siteId: string;
+  connectors: ConnectorSpec[];
   password?: string | undefined;
 }
 
@@ -44,9 +55,12 @@ export class StationsService {
     if (existing && existing.protocol !== 'ocpp1.6') {
       throw new ConflictException('Carregador já cadastrado com outro protocolo');
     }
+    if (existing?.siteId && existing.siteId !== req.siteId) {
+      throw new ConflictException('Carregador já cadastrado em outra unidade');
+    }
     const generatedPassword = req.password ? null : generatePassword();
     const password = req.password ?? generatedPassword!;
-    const connectorIds = Array.from({ length: req.connectorCount }, (_, i) => i + 1);
+    const connectorIds = req.connectors.map((c) => c.connectorId);
 
     await this.csms.registerStation({
       ocppIdentity: req.ocppIdentity,
@@ -58,28 +72,53 @@ export class StationsService {
     const station = await this.db.transaction(async (tx) => {
       const [row] = await tx
         .insert(chargingStations)
-        .values({ ocppIdentity: req.ocppIdentity, protocol: 'ocpp1.6' })
+        .values({ ocppIdentity: req.ocppIdentity, protocol: 'ocpp1.6', siteId: req.siteId })
         .onConflictDoUpdate({
           target: chargingStations.ocppIdentity,
-          set: { updatedAt: new Date() },
+          set: { siteId: req.siteId, updatedAt: new Date() },
         })
         .returning();
-      for (const connectorId of connectorIds) {
+      for (const spec of req.connectors) {
+        const values = {
+          connectorType: spec.connectorType,
+          maxPowerW: spec.maxPowerW,
+          updatedAt: new Date(),
+        };
         await tx
           .insert(connectors)
-          .values({ stationId: row!.id, connectorId })
-          .onConflictDoNothing({ target: [connectors.stationId, connectors.connectorId] });
+          .values({
+            stationId: row!.id,
+            connectorId: spec.connectorId,
+            qrCode: generateQrCode(),
+            ...values,
+          })
+          .onConflictDoUpdate({
+            target: [connectors.stationId, connectors.connectorId],
+            set: values,
+          });
+        // Conectores de antes da etapa 2 ganham o QR que não tinham.
+        await tx
+          .update(connectors)
+          .set({ qrCode: generateQrCode() })
+          .where(
+            and(
+              eq(connectors.stationId, row!.id),
+              eq(connectors.connectorId, spec.connectorId),
+              isNull(connectors.qrCode),
+            ),
+          );
       }
       await this.audit.record(
         {
-          actorType: 'internal_api',
+          actorType: 'user',
           action: existing ? 'station.atualizado' : 'station.cadastrado',
           entityType: 'charging_station',
           entityId: row!.id,
           // Nunca registrar a senha.
           data: {
             ocppIdentity: req.ocppIdentity,
-            connectorIds,
+            siteId: req.siteId,
+            connectors: req.connectors,
             senhaGerada: generatedPassword !== null,
           },
         },
@@ -111,24 +150,6 @@ export class StationsService {
       });
     }
     return { created: result.created };
-  }
-
-  async findByIdentity(ocppIdentity: string): Promise<ChargingStation | undefined> {
-    const [row] = await this.db
-      .select()
-      .from(chargingStations)
-      .where(eq(chargingStations.ocppIdentity, ocppIdentity));
-    return row;
-  }
-
-  async describe(ocppIdentity: string) {
-    const station = await this.findByIdentity(ocppIdentity);
-    if (!station) return undefined;
-    const rows = await this.db
-      .select()
-      .from(connectors)
-      .where(eq(connectors.stationId, station.id));
-    return { ...station, connectors: rows.sort((a, b) => a.connectorId - b.connectorId) };
   }
 }
 

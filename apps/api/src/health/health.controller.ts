@@ -1,8 +1,10 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import { Public } from '../auth/decorators.js';
 import { DATABASE, type Database } from '../db/database.js';
 
 @Controller('health')
+@Public()
 export class HealthController {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 

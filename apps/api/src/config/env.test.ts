@@ -9,7 +9,10 @@ const base = {
   HASURA_ADMIN_SECRET: 'segredo',
   CSMS_WEBHOOK_BASE_URL: 'http://host.docker.internal:3000',
   CSMS_WEBHOOK_SECRET: 'a'.repeat(32),
-  INTERNAL_API_TOKEN: 'b'.repeat(32),
+  BETTER_AUTH_SECRET: 'b'.repeat(32),
+  PUBLIC_API_URL: 'http://localhost:3000',
+  PANEL_ORIGINS: 'http://localhost:5173',
+  PUBLIC_QR_BASE_URL: 'http://localhost:5173/c',
 };
 
 function issues(env: Record<string, string>): string[] {
@@ -53,11 +56,21 @@ describe('loadConfig', () => {
       ...base,
       APP_ENV: 'prod',
       CSMS_WEBHOOK_SECRET: 'curto',
-      INTERNAL_API_TOKEN: '',
+      BETTER_AUTH_SECRET: '',
     });
     expect(found.some((i) => i.startsWith('APP_ENV'))).toBe(true);
     expect(found.some((i) => i.startsWith('CSMS_WEBHOOK_SECRET'))).toBe(true);
-    expect(found.some((i) => i.startsWith('INTERNAL_API_TOKEN'))).toBe(true);
+    expect(found.some((i) => i.startsWith('BETTER_AUTH_SECRET'))).toBe(true);
+  });
+
+  it('separa as origens dos painéis', () => {
+    const config = loadConfig({ ...base, PANEL_ORIGINS: 'http://a.test, http://b.test' });
+    expect(config.PANEL_ORIGINS).toEqual(['http://a.test', 'http://b.test']);
+  });
+
+  it('exige https nas URLs públicas em produção', () => {
+    const found = issues({ ...base, APP_ENV: 'production', CITRINEOS_AUTH_MODE: 'localDev' });
+    expect(found.some((i) => i.includes('https'))).toBe(true);
   });
 
   it('recusa valores booleanos ambíguos', () => {

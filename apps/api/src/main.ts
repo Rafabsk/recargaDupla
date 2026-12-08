@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
 import { ConfigError, loadConfig, type AppConfig } from './config/env.js';
+import { genRequestId, setupHttp } from './http/setup.js';
 
 const LOG_LEVELS = ['error', 'warn', 'log', 'debug', 'verbose'] as const;
 
@@ -21,10 +22,18 @@ async function bootstrap(): Promise<void> {
 
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(config),
-    new FastifyAdapter({ trustProxy: false, bodyLimit: 1024 * 1024 }),
+    new FastifyAdapter({
+      // Atrás do balanceador (ALB) em produção: TRUST_PROXY define quantos saltos confiar.
+      trustProxy: (config.TRUST_PROXY_HOPS > 0
+        ? config.TRUST_PROXY_HOPS
+        : false) as unknown as boolean,
+      bodyLimit: 1024 * 1024,
+      genReqId: genRequestId,
+    }),
     { logger: LOG_LEVELS.slice(0, LOG_LEVELS.indexOf(config.LOG_LEVEL) + 1) },
   );
   app.enableShutdownHooks();
+  await setupHttp(app, config);
   await app.listen(config.PORT, config.HOST);
 
   const logger = new Logger('Bootstrap');

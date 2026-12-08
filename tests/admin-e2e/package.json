@@ -1,0 +1,20 @@
+{
+  "name": "@recargadupla/admin-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Teste de ponta a ponta do painel no navegador: o administrador entra com MFA, cadastra o CHARGER-001 e acompanha ao vivo a recarga do carregador simulado. Exige CSMS e banco no ar, API e painel compilados (pnpm build).",
+  "type": "module",
+  "scripts": {
+    "test:e2e": "playwright test --trace off",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@recargadupla/api-e2e": "workspace:*",
+    "@recargadupla/charger-simulator": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
+  }
+}

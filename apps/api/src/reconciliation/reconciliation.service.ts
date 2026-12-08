@@ -9,7 +9,9 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { and, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { AuditService } from '../audit/audit.service.js';
+import { notifyStation } from '../monitoring/events.js';
 import type pg from 'pg';
 import { APP_CONFIG, type AppConfig } from '../config/env.js';
 import { CSMS_PORT, type CsmsPort, type CsmsTransaction } from '../csms/csms.port.js';
@@ -45,6 +47,7 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
     @Inject(SessionLifecycleService) private readonly lifecycle: SessionLifecycleService,
     @Inject(SessionEffectsService) private readonly effects: SessionEffectsService,
     @Inject(StationsService) private readonly stations: StationsService,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -77,6 +80,7 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
       if (!rows[0]?.locked) return false;
       try {
         await this.inbox.processDue();
+        await this.markSilentStations();
         await this.cancelStaleAuthorized();
         await this.checkStartDeadlines();
         await this.checkOpenTransactions();
@@ -88,6 +92,46 @@ export class ReconciliationService implements OnApplicationBootstrap, OnApplicat
       return true;
     } finally {
       client.release();
+    }
+  }
+
+  /**
+   * Carregador "conectado" que parou de mandar mensagens (heartbeat incluído)
+   * além do prazo: marca sem comunicação. A conexão TCP pode demorar a cair.
+   */
+  private async markSilentStations(): Promise<void> {
+    const limit = new Date(Date.now() - this.config.STATION_STALE_SECONDS * 1000);
+    const silent = await this.db
+      .update(chargingStations)
+      .set({ communicationLostAt: new Date(), updatedAt: new Date() })
+      .where(
+        and(
+          eq(chargingStations.online, true),
+          isNull(chargingStations.communicationLostAt),
+          lt(
+            sql`coalesce(${chargingStations.lastMessageAt}, ${chargingStations.connectionChangedAt})`,
+            limit,
+          ),
+        ),
+      )
+      .returning({ id: chargingStations.id, lastMessageAt: chargingStations.lastMessageAt });
+    for (const station of silent) {
+      this.logger.warn(
+        `Carregador ${station.id} sem comunicação desde ${station.lastMessageAt?.toISOString()}`,
+      );
+      await this.db.transaction(async (tx) => {
+        await this.audit.record(
+          {
+            actorType: 'reconciliation',
+            action: 'station.sem_comunicacao',
+            entityType: 'charging_station',
+            entityId: station.id,
+            data: { ultimaMensagem: station.lastMessageAt?.toISOString() ?? null },
+          },
+          tx,
+        );
+        await notifyStation(tx, station.id, 'station');
+      });
     }
   }
 

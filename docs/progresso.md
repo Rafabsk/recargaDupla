@@ -67,6 +67,48 @@ Achado: no OCPP 1.6 o CitrineOS numera `transactionId` por carregador. O backend
 Pendências:
 
 - [ ] Autenticação de produção do CitrineOS (OIDC); hoje só o modo `localDev`, recusado em produção
-- [ ] Carregador offline sem heartbeat (detecção por `lastMessageAt`), junto com o painel de operação
-- [ ] Rotas internas protegidas por token provisório até a etapa 2 (Better Auth + RBAC)
+- [x] Carregador offline sem heartbeat (detecção por `lastMessageAt`): feito na etapa 2
+- [x] Rotas internas com token provisório: substituídas pelas rotas autenticadas `/admin/*` na etapa 2
 - [ ] Validação complementar com o EVerest e Security Profile 2 (herdadas da etapa 0)
+
+## Etapa 2: login, perfis, cadastros e monitoramento
+
+Critério de saída: o administrador cadastra o `CHARGER-001` e acompanha a recarga simulada ao vivo. Comprovado pelo teste do painel no navegador (`tests/admin-e2e`), com CitrineOS, backend e simulador reais.
+
+Concluído:
+
+- [x] Login com e-mail e senha (Better Auth), sessão revogável em cookie `HttpOnly`, limite de tentativas (ADR 0007)
+- [x] Primeiro acesso obrigatório: troca da senha temporária e MFA por TOTP com 10 códigos de recuperação
+- [x] Perfis com escopo por estabelecimento em toda rota; recurso de outro estabelecimento responde 404
+- [x] Gestão de usuários pelo administrador: criar, perfis, desativar, senha temporária nova, redefinir MFA
+- [x] Primeiro administrador pela linha de comando (`pnpm admin:create`)
+- [x] Estabelecimentos (CNPJ validado) e unidades (endereço, UF, CEP)
+- [x] Cadastro de carregador pelo painel no CitrineOS e no backend, com tipo e potência dos conectores e senha OCPP gerada
+- [x] QR Code opaco por conector, SVG para impressão e consulta pública `GET /public/connectors/:código`
+- [x] Monitoramento ao vivo: `pg_notify` na transação + WebSocket `/ws` filtrado por escopo (ADR 0008)
+- [x] Carregador "sem comunicação" quando para de mandar mensagens, com auditoria
+- [x] Auditoria com usuário, IP e `request_id`
+- [x] Cabeçalhos de segurança, CORS restrito às origens dos painéis e limite geral de chamadas
+- [x] Painel administrativo `apps/admin` (React + Vite): monitoramento, carregadores, sessões, estabelecimentos e usuários
+- [x] Regras de validação compartilhadas entre painel e backend (`packages/contracts`)
+- [x] Testes: 35 unitários na API, 7 nos contratos, 7 no simulador; 23 cenários de ponta a ponta da API; 1 de ponta a ponta do painel
+
+Cenários de ponta a ponta novos (`tests/api-e2e/src/access.e2e.test.ts`):
+
+- [x] Senha temporária obriga troca de senha e MFA antes de qualquer rota; novo login pede o código TOTP
+- [x] Usuário desativado perde a sessão na hora e não entra; senha temporária nova encerra as sessões
+- [x] Administrador não remove o próprio perfil, não se desativa e não zera o próprio MFA
+- [x] Operador vê e encerra só o que é do próprio estabelecimento
+- [x] Financeiro do estabelecimento não monitora nem encerra recargas
+- [x] Só o administrador cadastra e cria sessões de teste
+- [x] WebSocket recusa sem sessão e de outra origem e entrega só os eventos do escopo
+- [x] QR Code público mostra o conector e some com o estabelecimento suspenso
+- [x] Carregador silencioso vira "sem comunicação" e volta ao responder
+- [x] Muitas tentativas de login seguidas recebem 429
+
+Pendências:
+
+- [ ] Row Level Security no PostgreSQL como segunda barreira do isolamento (hoje aplicado na API e testado)
+- [ ] Recuperação de senha e convite por e-mail (falta escolher o provedor de e-mail)
+- [ ] Painel do estabelecimento (mesma base, escopo do usuário) e consulta da auditoria no painel
+- [ ] Autenticação de produção do CitrineOS (OIDC), validação com EVerest e Security Profile 2 (herdadas)

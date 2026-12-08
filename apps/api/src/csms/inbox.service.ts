@@ -36,6 +36,7 @@ import {
   stopTransactionReq,
 } from './ocpp16/messages.js';
 import type { NormalizedEvent } from './webhook-event.js';
+import { notifyStation } from '../monitoring/events.js';
 
 type Outcome =
   | { status: 'PROCESSED' | 'IGNORED'; note?: string; effects?: SessionEffect[] }
@@ -234,8 +235,21 @@ export class InboxService {
     if (row.origin === 'cs') {
       await tx
         .update(chargingStations)
-        .set({ lastMessageAt: row.csmsTimestamp ?? row.receivedAt })
+        .set({ lastMessageAt: row.csmsTimestamp ?? row.receivedAt, communicationLostAt: null })
         .where(eq(chargingStations.id, station.id));
+      if (station.communicationLostAt) {
+        await this.audit.record(
+          {
+            actorType: 'csms',
+            action: 'station.comunicacao_restabelecida',
+            entityType: 'charging_station',
+            entityId: station.id,
+            data: { semComunicacaoDesde: station.communicationLostAt.toISOString() },
+          },
+          tx,
+        );
+        await notifyStation(tx, station.id, 'station');
+      }
     }
     const ctx: ChangeContext = { source: 'csms', inboxEventId: row.id };
     const key = `${row.origin}/${row.frameType}/${row.action ?? '?'}`;
@@ -273,7 +287,14 @@ export class InboxService {
     const online = row.event === 'connected';
     const updated = await tx
       .update(chargingStations)
-      .set({ online, connectionChangedAt: row.receivedAt, updatedAt: new Date() })
+      .set({
+        online,
+        connectionChangedAt: row.receivedAt,
+        // Conectar conta como comunicação; desconectar já é "offline".
+        communicationLostAt: null,
+        lastMessageAt: online ? row.receivedAt : station.lastMessageAt,
+        updatedAt: new Date(),
+      })
       .where(
         and(
           eq(chargingStations.id, station.id),
@@ -281,9 +302,9 @@ export class InboxService {
         ),
       )
       .returning({ id: chargingStations.id });
-    return updated.length > 0
-      ? { status: 'PROCESSED' }
-      : { status: 'IGNORED', note: 'evento de conexão antigo' };
+    if (updated.length === 0) return { status: 'IGNORED', note: 'evento de conexão antigo' };
+    await notifyStation(tx, station.id, 'station');
+    return { status: 'PROCESSED' };
   }
 
   private async onBoot(tx: Tx, station: ChargingStation, row: InboxRow): Promise<Outcome> {
@@ -299,6 +320,7 @@ export class InboxService {
         updatedAt: new Date(),
       })
       .where(eq(chargingStations.id, station.id));
+    await notifyStation(tx, station.id, 'station');
     return { status: 'PROCESSED' };
   }
 
@@ -322,9 +344,10 @@ export class InboxService {
         ),
       )
       .returning({ id: connectors.id });
-    return updated.length > 0
-      ? { status: 'PROCESSED' }
-      : { status: 'IGNORED', note: 'conector desconhecido ou status antigo' };
+    if (updated.length === 0)
+      return { status: 'IGNORED', note: 'conector desconhecido ou status antigo' };
+    await notifyStation(tx, station.id, 'connector');
+    return { status: 'PROCESSED' };
   }
 
   private async partner(tx: Tx, row: InboxRow, origin: 'cs' | 'csms', frameType: number) {
@@ -419,6 +442,7 @@ export class InboxService {
         .update(chargingSessions)
         .set({ lastMeterWh: latest.wh, lastMeterAt: latest.at, updatedAt: new Date() })
         .where(eq(chargingSessions.id, session.id));
+      await notifyStation(tx, station.id, 'session', session.id);
     }
     return { status: 'PROCESSED' };
   }

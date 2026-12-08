@@ -15,6 +15,20 @@
       "when": 1796740755331,
       "tag": "0001_auditoria_somente_insercao",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796742457306,
+      "tag": "0002_etapa2_identidade_e_cadastros",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796742464221,
+      "tag": "0003_etapa2_restricoes",
+      "breakpoints": true
     }
   ]
 }

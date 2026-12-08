@@ -12,12 +12,14 @@ import {
   Param,
   Post,
 } from '@nestjs/common';
-import { safeEqual } from '../common/internal-auth.guard.js';
+import { safeEqual } from '../common/safe-equal.js';
+import { Public } from '../auth/decorators.js';
 import { APP_CONFIG, type AppConfig } from '../config/env.js';
 import { InboxService } from './inbox.service.js';
 import { InvalidWebhookEvent, normalizeWebhookEvent } from './webhook-event.js';
 
 @Controller('csms/webhook')
+@Public()
 export class CsmsWebhookController {
   private readonly logger = new Logger('CsmsWebhook');
 

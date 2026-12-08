@@ -2,7 +2,7 @@
   "name": "recargadupla",
   "version": "0.0.0",
   "private": true,
-  "description": "Plataforma recargaDupla: app do motorista, backend comercial, integração com o CSMS (CitrineOS) e painéis.",
+  "description": "Plataforma recargaDupla: app do motorista, backend comercial, integra\u00e7\u00e3o com o CSMS (CitrineOS) e pain\u00e9is.",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
@@ -12,8 +12,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "pnpm -r --if-present run typecheck",
-    "test": "pnpm -r --if-present run test",
+    "typecheck": "pnpm --filter @recargadupla/contracts build && pnpm -r --if-present run typecheck",
+    "test": "pnpm --filter @recargadupla/contracts build && pnpm -r --if-present run test",
     "csms:up": "docker compose -f csms/docker-compose.yml up -d --wait",
     "csms:down": "docker compose -f csms/docker-compose.yml down",
     "csms:reset": "docker compose -f csms/docker-compose.yml down -v",
@@ -27,12 +27,17 @@
     "db:migrate": "pnpm --filter @recargadupla/api db:migrate",
     "build": "pnpm -r --if-present run build",
     "api:start": "pnpm --filter @recargadupla/api start",
-    "test:api": "pnpm --filter @recargadupla/api-e2e test:e2e"
+    "test:api": "pnpm --filter @recargadupla/api-e2e test:e2e",
+    "admin:create": "pnpm --filter @recargadupla/api admin:create",
+    "admin:dev": "pnpm --filter @recargadupla/admin dev",
+    "test:admin": "pnpm --filter @recargadupla/admin-e2e test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "eslint": "^9.39.0",
     "eslint-config-prettier": "^10.1.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
     "prettier": "^3.6.0",
     "typescript": "^5.9.0",
     "typescript-eslint": "^8.46.0"

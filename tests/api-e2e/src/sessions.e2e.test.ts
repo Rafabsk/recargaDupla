@@ -5,6 +5,7 @@ import { SimulatedCharger } from '@recargadupla/charger-simulator';
 import {
   api,
   ApiProcess,
+  bootstrapAdmin,
   apiEnv,
   apiUrl,
   citrineGraphql,
@@ -13,10 +14,12 @@ import {
   db,
   env,
   getSession,
+  getStation,
   idempotencyKey,
   registerStation,
   runMigrations,
   runToExit,
+  stationIdOf,
   uniqueStationId,
   waitFor,
   waitForState,
@@ -42,10 +45,7 @@ async function newCharger(prefix: string, behavior: Behavior = 'accept') {
   await charger.start();
   await waitFor(
     async () => {
-      const res = await api<{ online: boolean; connectors: { status: string }[] }>(
-        'GET',
-        `/internal/charging-stations/${identity}`,
-      );
+      const res = await getStation(identity);
       return res.body.online && res.body.connectors[0]?.status === 'Available';
     },
     { what: `${identity} online e disponível` },
@@ -70,6 +70,7 @@ async function idTagStatus(idTag: string): Promise<string | undefined> {
 beforeAll(async () => {
   await runMigrations();
   await apiProcess.start();
+  await bootstrapAdmin();
 });
 
 afterAll(async () => {
@@ -81,22 +82,28 @@ afterAll(async () => {
 describe('cadastro e conexão', () => {
   it('cadastra o carregador, cria a assinatura e acompanha boot e status', async () => {
     const { identity } = await newCharger('E2E-CAD');
-    const res = await api<Record<string, unknown>>(
-      'GET',
-      `/internal/charging-stations/${identity}`,
+    const res = await getStation(identity);
+    expect(res.body).toMatchObject({
+      online: true,
+      connectivity: 'ONLINE',
+      vendor: 'recargaDupla',
+      protocol: 'ocpp1.6',
+    });
+    expect(res.body.connectors[0]?.qrCode).toMatch(/^[2-9A-HJ-NP-Z]{10}$/);
+    const { rows } = await db().query(
+      `select csms_subscription_id from charging_stations where ocpp_identity = $1`,
+      [identity],
     );
-    expect(res.body).toMatchObject({ online: true, vendor: 'recargaDupla', protocol: 'ocpp1.6' });
-    expect(res.body.csmsSubscriptionId).toEqual(expect.any(Number));
+    expect(rows[0].csms_subscription_id).toEqual(expect.any(Number));
   });
 
-  it('recusa a API interna sem credencial e dados inválidos', async () => {
-    const anon = await fetch(`${apiUrl}/internal/sessions/00000000-0000-0000-0000-000000000000`);
+  it('recusa chamadas sem sessão e dados inválidos', async () => {
+    const anon = await fetch(`${apiUrl}/admin/sessions/00000000-0000-0000-0000-000000000000`);
     expect(anon.status).toBe(401);
-    const bad = await api('POST', '/internal/charging-stations', { ocppIdentity: 'com espaço' });
+    const bad = await api('POST', '/admin/stations', { ocppIdentity: 'com espaço' });
     expect(bad.status).toBe(400);
-    const noKey = await api('POST', '/internal/sessions', {
-      mode: 'TEST_NO_PAYMENT',
-      ocppIdentity: 'X',
+    const noKey = await api('POST', '/admin/sessions/test', {
+      stationId: '00000000-0000-0000-0000-000000000000',
       connectorId: 1,
     });
     expect(noKey.status).toBe(400);
@@ -121,8 +128,8 @@ describe('sessão de recarga', () => {
     expect(replay.body.id).toBe(id);
     const conflict = await api(
       'POST',
-      '/internal/sessions',
-      { mode: 'TEST_NO_PAYMENT', ocppIdentity: identity, connectorId: 2 },
+      '/admin/sessions/test',
+      { stationId: stationIdOf(identity), connectorId: 2 },
       { 'idempotency-key': key },
     );
     expect(conflict.status).toBe(422);
@@ -138,7 +145,7 @@ describe('sessão de recarga', () => {
 
     await waitFor(async () => (await getSession(id)).meterReadingCount >= 3, { what: 'medições' });
     const stopped = captureStop(charger);
-    const stopRes = await api<{ state: string }>('POST', `/internal/sessions/${id}/stop`);
+    const stopRes = await api<{ state: string }>('POST', `/admin/sessions/${id}/stop`);
     expect(stopRes.status).toBe(202);
     expect(['STOPPING', 'COMPLETED']).toContain(stopRes.body.state);
 
@@ -162,7 +169,7 @@ describe('sessão de recarga', () => {
     });
 
     // Parar de novo é idempotente.
-    expect((await api('POST', `/internal/sessions/${id}/stop`)).status).toBe(202);
+    expect((await api('POST', `/admin/sessions/${id}/stop`)).status).toBe(202);
 
     const audit = await db().query(
       `select action from audit_log where entity_id = $1 order by id`,
@@ -412,7 +419,7 @@ describe(`carga: ${SESSIONS} sessões seguidas`, () => {
         const { meterStartWh } = await started;
         await new Promise((r) => setTimeout(r, 350));
         const stopped = captureStop(charger);
-        expect((await api('POST', `/internal/sessions/${id}/stop`)).status).toBe(202);
+        expect((await api('POST', `/admin/sessions/${id}/stop`)).status).toBe(202);
         const { meterStopWh } = await stopped;
         const done = await waitForState(id, 'COMPLETED');
         expect(done.energyWh, `energia da sessão ${i}`).toBe(meterStopWh - meterStartWh);

@@ -2,7 +2,7 @@
   "name": "@recargadupla/api",
   "version": "0.0.0",
   "private": true,
-  "description": "Backend comercial do recargaDupla (NestJS). Fala com o CitrineOS pela camada de integração CsmsPort.",
+  "description": "Backend comercial do recargaDupla (NestJS). Fala com o CitrineOS pela camada de integra\u00e7\u00e3o CsmsPort.",
   "type": "module",
   "main": "./dist/main.js",
   "scripts": {
@@ -11,22 +11,32 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=../../.env --env-file-if-exists=.env dist/db/migrate.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "admin:create": "node --env-file-if-exists=../../.env --env-file-if-exists=.env dist/cli/create-admin.js"
   },
   "dependencies": {
+    "@fastify/cors": "11.4.3",
+    "@fastify/helmet": "13.2.1",
+    "@fastify/rate-limit": "11.3.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-fastify": "12.6.3",
+    "@recargadupla/contracts": "workspace:*",
+    "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",
     "pg": "8.23.1",
+    "qrcode": "1.5.4",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "ws": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
     "@types/pg": "8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/ws": "^8.18.2",
     "drizzle-kit": "0.31.11",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"

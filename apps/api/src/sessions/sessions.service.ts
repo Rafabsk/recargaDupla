@@ -8,7 +8,9 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
+import type { Principal } from '../auth/permissions.js';
+import { merchantFilter } from '../auth/scope.js';
 import { AuditService } from '../audit/audit.service.js';
 import { APP_CONFIG, type AppConfig } from '../config/env.js';
 import { CSMS_PORT, CsmsUnavailableError, type CsmsPort } from '../csms/csms.port.js';
@@ -20,15 +22,19 @@ import {
   connectors,
   meterReadings,
   sessionTransitions,
+  sites,
   type ChargingSession,
+  type SessionState,
 } from '../db/schema.js';
 import { generateIdTag } from './id-tag.js';
+import { notifyStation } from '../monitoring/events.js';
 import { SessionEffectsService } from './session-effects.service.js';
 import { SessionLifecycleService, type SessionEffect } from './session-lifecycle.service.js';
 
 export interface CreateTestSessionRequest {
   ocppIdentity: string;
   connectorId: number;
+  requestedByUserId: string;
 }
 
 const UNAVAILABLE_CONNECTOR_STATUSES = ['Faulted', 'Unavailable', 'Reserved'];
@@ -96,6 +102,7 @@ export class SessionsService {
             idempotencyKey,
             requestFingerprint: fingerprint,
             idTag: generateIdTag(),
+            requestedByUserId: req.requestedByUserId,
           })
           .returning();
         await tx.insert(sessionTransitions).values({
@@ -105,9 +112,10 @@ export class SessionsService {
           reason: 'TEST_NO_PAYMENT',
           source: 'api',
         });
+        await notifyStation(tx, station.id, 'session', row!.id);
         await this.audit.record(
           {
-            actorType: 'internal_api',
+            actorType: 'user',
             action: 'session.criada',
             entityType: 'charging_session',
             entityId: row!.id,
@@ -169,7 +177,7 @@ export class SessionsService {
         idTag: session.idTag,
       });
       await this.audit.record({
-        actorType: 'internal_api',
+        actorType: 'user',
         action: 'csms.remote_start_enviado',
         entityType: 'charging_session',
         entityId: session.id,
@@ -212,7 +220,7 @@ export class SessionsService {
       try {
         const dispatch = await this.csms.requestStop({ ocppIdentity, transactionId });
         await this.audit.record({
-          actorType: 'internal_api',
+          actorType: 'user',
           action: 'csms.remote_stop_enviado',
           entityType: 'charging_session',
           entityId: sessionId,
@@ -236,6 +244,45 @@ export class SessionsService {
     return row;
   }
 
+  /** Sessões no escopo do usuário, mais recentes primeiro. */
+  async list(
+    principal: Principal,
+    filter: { state?: SessionState; stationId?: string; limit: number },
+  ) {
+    const conditions = [merchantFilter(principal, 'sessions:read', sites.merchantId)];
+    if (filter.state) conditions.push(eq(chargingSessions.state, filter.state));
+    if (filter.stationId) conditions.push(eq(chargingSessions.stationId, filter.stationId));
+    const rows = await this.db
+      .select({
+        session: chargingSessions,
+        ocppIdentity: chargingStations.ocppIdentity,
+        siteName: sites.name,
+      })
+      .from(chargingSessions)
+      .innerJoin(chargingStations, eq(chargingStations.id, chargingSessions.stationId))
+      .leftJoin(sites, eq(sites.id, chargingStations.siteId))
+      .where(and(...conditions))
+      .orderBy(desc(chargingSessions.createdAt))
+      .limit(filter.limit);
+    return rows.map((r) => ({
+      ...publicSession(r.session),
+      ocppIdentity: r.ocppIdentity,
+      siteName: r.siteName,
+    }));
+  }
+
+  /** Estabelecimento dono da sessão (pelo carregador). */
+  async merchantOf(sessionId: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ merchantId: sites.merchantId })
+      .from(chargingSessions)
+      .innerJoin(chargingStations, eq(chargingStations.id, chargingSessions.stationId))
+      .leftJoin(sites, eq(sites.id, chargingStations.siteId))
+      .where(eq(chargingSessions.id, sessionId));
+    if (!row) throw new NotFoundException('Sessão não encontrada');
+    return row.merchantId;
+  }
+
   async details(sessionId: string) {
     const session = await this.get(sessionId);
     const [station] = await this.db
@@ -252,7 +299,7 @@ export class SessionsService {
       .from(meterReadings)
       .where(eq(meterReadings.sessionId, sessionId));
     return {
-      ...session,
+      ...publicSession(session),
       ocppIdentity: station?.ocppIdentity ?? null,
       transitions: transitions.map((t) => ({
         from: t.fromState,
@@ -306,6 +353,17 @@ export class SessionsService {
     await this.effects.run(effects);
     return this.get(sessionId);
   }
+}
+
+/** Sessão sem campos internos (chave de idempotência e impressão digital do pedido). */
+function publicSession(s: ChargingSession) {
+  const { idempotencyKey: _k, requestFingerprint: _f, ...rest } = s;
+  return {
+    ...rest,
+    energyWh:
+      s.energyWh ??
+      (s.lastMeterWh !== null && s.meterStartWh !== null ? s.lastMeterWh - s.meterStartWh : null),
+  };
 }
 
 function uniqueViolation(err: unknown): string | undefined {
