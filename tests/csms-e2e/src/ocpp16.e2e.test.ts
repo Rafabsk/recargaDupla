@@ -179,14 +179,22 @@ describe('Eventos do CitrineOS para sistemas externos (OCPPRouter subscriptions)
           Transactions: { isActive: boolean; totalKwh: number | null }[];
         }>(
           `
-            query ($id: String!) {
-              Transactions(where: { transactionId: { _eq: $id } }) {
+            query ($id: String!, $station: String!) {
+              Transactions(
+                where: {
+                  transactionId: { _eq: $id }
+                  ChargingStation: { ocppConnectionName: { _eq: $station } }
+                }
+                order_by: { id: desc }
+                limit: 1
+              ) {
                 isActive
                 totalKwh
               }
             }
           `,
-          { id: String(tx.transactionId) },
+          // No OCPP 1.6 o CitrineOS numera as transações por carregador.
+          { id: String(tx.transactionId), station: config.chargerId },
         );
         const t = data.Transactions[0];
         return t && !t.isActive ? t : undefined;

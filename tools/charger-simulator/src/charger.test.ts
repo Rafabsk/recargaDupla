@@ -173,4 +173,14 @@ describe('SimulatedCharger OCPP 1.6J', () => {
     expect(stopCall.params.reason).toBe('EVDisconnected');
     await charger.disconnect();
   });
+  it('inicia transação local (RFID) sem comando remoto', async () => {
+    const charger = makeCharger();
+    await charger.start();
+    await charger.startLocalTransaction(1, 'LOCAL1');
+    expect(charger.activeTransaction?.idTag).toBe('LOCAL1');
+    expect(calls.find((c) => c.action === 'StartTransaction')?.params.idTag).toBe('LOCAL1');
+    await expect(charger.startLocalTransaction(1, 'LOCAL2')).rejects.toThrow();
+    await charger.unplug();
+    await charger.disconnect();
+  });
 });

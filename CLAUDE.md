@@ -20,6 +20,8 @@ Produto comercial real de recarga de veículos elétricos. Leia `docs/progresso.
 
 - Não implementar servidor OCPP próprio. O CSMS é o CitrineOS, na versão de `csms/VERSION.md`, sem alterações no núcleo e sem copiar código dele.
 - O app nunca envia comandos OCPP. Só o backend, pela camada de integração (`CsmsPort`), fala com o CitrineOS.
+- No backend, sessão só muda de estado por `SessionLifecycleService`, dentro de transação e com `lockStation`. Eventos do CSMS entram pelo inbox (`csms_inbox`), nunca direto.
+- No OCPP 1.6 o `transactionId` do CitrineOS é por carregador: identifique transações sempre por carregador + id.
 - Uma recarga só conta como iniciada quando o carregador confirma (`StartTransaction` no 1.6, `TransactionEvent` Started no 2.0.1), nunca pelo envio do comando.
 - Prioridade atual: OCPP 1.6J, identificador de referência `CHARGER-001`.
 - Atualizar o CitrineOS exige mudar tag e digest juntos e passar `pnpm test:csms`.
@@ -29,6 +31,8 @@ Produto comercial real de recarga de veículos elétricos. Leia `docs/progresso.
 - `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`: qualidade e testes unitários
 - `pnpm csms:up` / `pnpm csms:provision` / `pnpm test:csms`: CSMS local e cenários de ponta a ponta
 - `pnpm sim:charger`: simulador CHARGER-001
+- `pnpm db:up` / `pnpm build` / `pnpm db:migrate` / `pnpm api:start`: banco e API do backend
+- `pnpm test:api`: backend + CitrineOS + simulador de ponta a ponta (CSMS e banco no ar)
 
 ## Convenções
 

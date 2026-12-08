@@ -27,15 +27,21 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+      - run: pnpm build
       - run: pnpm test
 
-  csms-e2e:
-    name: CitrineOS + simulador OCPP 1.6J
+  e2e:
+    name: CitrineOS + backend + simulador OCPP 1.6J
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
-      # Senha descartável gerada por execução; só existe neste job.
       CHARGER_ID: CHARGER-001
+      APP_ENV: test
+      DATABASE_URL: postgres://recargadupla:recargadupla-dev@localhost:5433/recargadupla
+      CITRINEOS_API_URL: http://localhost:8080
+      CITRINEOS_GRAPHQL_URL: http://localhost:8090/v1/graphql
+      HASURA_ADMIN_SECRET: dev-hasura-admin-secret
+      E2E_SESSIONS: '100'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -44,8 +50,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Senha do carregador simulado
-        run: echo "CHARGER_PASSWORD=ci$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+      - name: Segredos descartáveis desta execução
+        run: |
+          echo "CHARGER_PASSWORD=ci$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+          echo "CSMS_WEBHOOK_SECRET=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "INTERNAL_API_TOKEN=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
       - name: Nome host.docker.internal no runner
         run: echo "127.0.0.1 host.docker.internal" | sudo tee -a /etc/hosts
       - name: Subir o CSMS
@@ -54,9 +63,19 @@ jobs:
         run: pnpm csms:provision
       - name: Cenários OCPP 1.6J
         run: pnpm test:csms
-      - name: Logs do CitrineOS
+      - name: Subir o banco do backend
+        run: pnpm db:up
+      - name: Compilar
+        run: pnpm build
+      - name: Backend com CitrineOS e simulador (inclui ${{ env.E2E_SESSIONS }} sessões seguidas)
+        run: pnpm test:api
+      - name: Logs do CitrineOS e da API
         if: failure()
-        run: docker compose -f csms/docker-compose.yml logs --no-color --tail 400
-      - name: Derrubar o CSMS
+        run: |
+          docker compose -f csms/docker-compose.yml logs --no-color --tail 400
+          cat /tmp/recargadupla-api-e2e.log || true
+      - name: Derrubar CSMS e banco
         if: always()
-        run: pnpm csms:reset
+        run: |
+          pnpm csms:reset
+          pnpm db:reset

@@ -163,6 +163,15 @@ export class SimulatedCharger extends EventEmitter<SimulatorEvents> {
     return res.currentTime;
   }
 
+  /**
+   * Inicia uma transação localmente, como faria um cartão RFID apresentado no
+   * carregador. Serve para testar partidas que o backend não pediu.
+   */
+  async startLocalTransaction(connectorId: number, idTag: string): Promise<void> {
+    if (this.transaction) throw new Error('Já existe transação em andamento');
+    await this.beginTransaction(connectorId, idTag);
+  }
+
   /** Simula o motorista desconectando o cabo durante a recarga. */
   async unplug(): Promise<void> {
     if (this.transaction) {
