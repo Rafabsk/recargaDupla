@@ -1,0 +1,19 @@
+{
+  "name": "@recargadupla/csms-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Testes de ponta a ponta do CitrineOS com o simulador OCPP 1.6J. Exigem o CSMS local no ar (pnpm csms:up && pnpm csms:provision).",
+  "type": "module",
+  "scripts": {
+    "test:e2e": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@recargadupla/charger-simulator": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}
